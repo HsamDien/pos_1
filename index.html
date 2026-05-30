@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title data-i18n="appTitle">MarketPOS — Smart Supermarket Point of Sale</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f1923" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ─── INSTALL BANNER ─── -->
+<div id="installBanner" class="install-banner hidden">
+  <span data-i18n="installPrompt">📲 Install MarketPOS for offline use</span>
+  <button id="installBtn" data-i18n="install">Install</button>
+  <button id="dismissInstall">✕</button>
+</div>
+
+<!-- ─── STATUS BAR ─── -->
+<header class="status-bar">
+  <div class="status-left">
+    <div class="logo">
+      <span class="logo-icon">⬡</span>
+      <span class="logo-text">MarketPOS</span>
+    </div>
+    <div id="syncStatus" class="sync-badge online">
+      <span class="sync-dot"></span>
+      <span class="sync-label" data-i18n="online">Online</span>
+    </div>
+  </div>
+  <div class="status-center">
+    <div class="clock" id="clock">00:00:00</div>
+    <div class="date" id="dateDisplay"></div>
+  </div>
+  <div class="status-right">
+    <button class="icon-btn" id="languageToggleBtn" title="Switch language" data-i18n-title="switchLanguage">ع</button>
+    <button class="icon-btn" id="refreshProductsBtn" title="Refresh product catalog" data-i18n-title="refreshProducts">↻</button>
+    <button class="icon-btn" id="openManagerBtn" title="Manager panel" data-i18n-title="managerPanel">⚙</button>
+    <div class="cashier-tag">
+      <span class="cashier-icon">◉</span>
+      <span id="cashierName" data-i18n="cashier1">Cashier 1</span>
+    </div>
+  </div>
+</header>
+
+<!-- ─── MAIN LAYOUT ─── -->
+<main class="pos-layout">
+
+  <!-- LEFT: CART PANEL -->
+  <section class="cart-panel">
+
+    <div class="cart-header">
+      <div class="invoice-info">
+        <span class="inv-label" data-i18n="invoice">INVOICE</span>
+        <span class="inv-number" id="invoiceNumber">#0001</span>
+      </div>
+      <div class="cart-actions">
+        <button class="btn btn-ghost" id="suspendBtn" title="Suspend invoice" data-i18n="hold" data-i18n-title="suspendInvoice">⏸ Hold</button>
+        <button class="btn btn-ghost btn-danger" id="voidBtn" title="Void invoice" data-i18n="void" data-i18n-title="voidInvoice">✕ Void</button>
+      </div>
+    </div>
+
+    <!-- CART TABLE -->
+    <div class="cart-table-wrap">
+      <table class="cart-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th data-i18n="product">Product</th>
+            <th data-i18n="qty">Qty</th>
+            <th data-i18n="price">Price</th>
+            <th data-i18n="total">Total</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="cartBody">
+          <!-- rows injected here -->
+        </tbody>
+      </table>
+      <div class="cart-empty" id="cartEmpty">
+        <div class="empty-icon">🛒</div>
+        <p data-i18n="cartEmpty">Cart is empty</p>
+        <small data-i18n="cartHint">Scan a barcode or search for a product</small>
+      </div>
+    </div>
+
+    <!-- TOTALS -->
+    <div class="totals-panel">
+      <div class="totals-row">
+        <span data-i18n="subtotal">Subtotal</span>
+        <span id="subtotalDisplay">$0.00</span>
+      </div>
+      <div class="totals-row discount-row">
+        <label for="discountInput" data-i18n="discount">Discount</label>
+        <div class="discount-wrap">
+          <input type="number" id="discountInput" placeholder="0" min="0" max="100" />
+          <span class="discount-unit">%</span>
+        </div>
+        <span id="discountDisplay">-$0.00</span>
+      </div>
+      <div class="totals-row total-row">
+        <span data-i18n="totalUpper">TOTAL</span>
+        <span id="totalDisplay">$0.00</span>
+      </div>
+    </div>
+
+    <!-- CHECKOUT -->
+    <div class="checkout-section">
+      <div class="payment-methods">
+        <button class="pay-btn active" data-method="cash" data-i18n="cash">💵 Cash</button>
+        <button class="pay-btn" data-method="card" data-i18n="card">💳 Card</button>
+        <button class="pay-btn" data-method="mobile" data-i18n="mobile">📱 Mobile</button>
+      </div>
+      <div class="cash-input-wrap" id="cashInputWrap">
+        <label data-i18n="cashTendered">Cash Tendered</label>
+        <div class="cash-field">
+          <span>$</span>
+          <input type="number" id="cashTendered" placeholder="0.00" step="0.01" />
+        </div>
+        <div class="change-display">
+          <span data-i18n="change">Change:</span> <strong id="changeDisplay">$0.00</strong>
+        </div>
+      </div>
+      <button class="btn btn-checkout" id="checkoutBtn">
+        <span data-i18n="completeSale">COMPLETE SALE</span>
+        <span id="checkoutTotal">$0.00</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- RIGHT: SCAN + SEARCH PANEL -->
+  <section class="scan-panel">
+
+    <!-- BARCODE INPUT -->
+    <div class="scan-section">
+      <div class="scan-header">
+        <h3 data-i18n="scanEnterBarcode">Scan / Enter Barcode</h3>
+        <button class="btn btn-sm btn-accent" id="toggleCameraBtn" data-i18n="camera">📷 Camera</button>
+      </div>
+      <div class="barcode-input-wrap">
+        <input
+          type="text"
+          id="barcodeInput"
+          class="barcode-input"
+          placeholder="Scan or type barcode..."
+          data-i18n-placeholder="scanPlaceholder"
+          autocomplete="off"
+          autofocus
+        />
+        <button class="scan-search-btn" id="manualSearchBtn">→</button>
+      </div>
+      <!-- Camera scanner -->
+      <div id="cameraContainer" class="camera-container hidden">
+        <div id="qr-reader"></div>
+        <button class="btn btn-sm btn-ghost" id="stopCameraBtn" data-i18n="stopCamera">Stop Camera</button>
+      </div>
+    </div>
+
+    <!-- PRODUCT SEARCH -->
+    <div class="search-section">
+      <div class="search-header">
+        <h3 data-i18n="productSearch">Product Search</h3>
+        <span id="productCount" class="product-count">0 products</span>
+      </div>
+      <input
+        type="text"
+        id="productSearch"
+        class="search-input"
+        placeholder="Search by name or barcode..."
+        data-i18n-placeholder="searchPlaceholder"
+        autocomplete="off"
+      />
+      <div class="search-results" id="searchResults">
+        <!-- results injected here -->
+      </div>
+    </div>
+
+    <!-- SUSPENDED INVOICES -->
+    <div class="suspended-section">
+      <div class="suspended-header">
+        <h3 data-i18n="heldInvoices">Held Invoices</h3>
+        <span class="badge" id="suspendedCount">0</span>
+      </div>
+      <div class="suspended-list" id="suspendedList">
+        <p class="no-suspended" data-i18n="noHeldInvoices">No held invoices</p>
+      </div>
+    </div>
+
+  </section>
+
+</main>
+
+<!-- ─── MODAL: MANAGER AUTH ─── -->
+<div class="modal-overlay hidden" id="managerModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 data-i18n="managerAccess">⚙ Manager Access</h2>
+      <button class="modal-close" id="closeManagerModal">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label data-i18n="username">Username</label>
+        <input type="text" id="managerUsername" placeholder="manager" data-i18n-placeholder="managerPlaceholder" />
+      </div>
+      <div class="form-group">
+        <label data-i18n="password">Password</label>
+        <input type="password" id="managerPassword" placeholder="••••••••" />
+      </div>
+      <p class="auth-error hidden" id="authError" data-i18n="invalidCredentials">Invalid credentials. Please try again.</p>
+      <button class="btn btn-primary" id="authSubmitBtn" data-i18n="authenticate">Authenticate</button>
+    </div>
+    <!-- Manager panel (shown after auth) -->
+    <div class="manager-panel hidden" id="managerPanel">
+      <div class="manager-actions">
+        <button class="mgr-action-btn" id="editInvoiceBtn" data-i18n="editInvoice">✏ Edit Current Invoice</button>
+        <button class="mgr-action-btn" id="viewSalesBtn" data-i18n="salesReport">📊 Sales Report</button>
+        <button class="mgr-action-btn" id="manageProductsBtn" data-i18n="manageProducts">📦 Manage Products</button>
+        <button class="mgr-action-btn btn-danger" id="mgrVoidBtn" data-i18n="voidInvoiceAction">🗑 Void Invoice</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── MODAL: PASSWORD PROMPT (for protected actions) ─── -->
+<div class="modal-overlay hidden" id="passwordModal">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <h2 data-i18n="managerRequired">🔒 Manager Required</h2>
+      <button class="modal-close" id="closePasswordModal">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="passwordModalMessage" data-i18n="managerAuthRequired">This action requires manager authorization.</p>
+      <div class="form-group">
+        <label data-i18n="password">Password</label>
+        <input type="password" id="quickPassword" placeholder="••••••••" />
+      </div>
+      <p class="auth-error hidden" id="quickAuthError" data-i18n="incorrectPassword">Incorrect password.</p>
+      <button class="btn btn-primary" id="quickAuthBtn" data-i18n="authorize">Authorize</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── MODAL: CHECKOUT SUCCESS ─── -->
+<div class="modal-overlay hidden" id="receiptModal">
+  <div class="modal modal-receipt">
+    <div class="receipt-header">
+      <div class="receipt-logo">⬡ MarketPOS</div>
+      <h2 data-i18n="saleComplete">Sale Complete!</h2>
+    </div>
+    <div class="receipt-body" id="receiptBody">
+      <!-- receipt content injected -->
+    </div>
+    <div class="receipt-actions">
+      <button class="btn btn-ghost" id="printReceiptBtn" data-i18n="print">🖨 Print</button>
+      <button class="btn btn-primary" id="newSaleBtn" data-i18n="newSale">New Sale →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── MODAL: SYNC STATUS ─── -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- ─── SCRIPTS ─── -->
+<script src="db.js"></script>
+<script src="sync.js"></script>
+<script src="auth.js"></script>
+<script src="scanner.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
