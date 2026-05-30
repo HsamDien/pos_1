@@ -21,6 +21,7 @@ const STATE = {
   discount: 0,
   suspendedInvoices: [],
   language: localStorage.getItem('marketpos_lang') || 'en',
+  keypadTarget: 'cashTendered',
 };
 
 const I18N = {
@@ -95,6 +96,8 @@ const I18N = {
     products: '{count} products',
     restore: 'Restore',
     thankYou: 'Thank you for shopping with us!',
+    keyClear: 'C',
+    keypadLabel: 'Number keypad',
     typeToSearchProducts: 'Type to search products...',
     notFound: 'Not found: {barcode}',
     removed: 'Removed: {name}',
@@ -185,6 +188,8 @@ const I18N = {
     products: '{count} منتج',
     restore: 'استعادة',
     thankYou: 'شكراً لتسوقكم معنا!',
+    keyClear: 'مسح',
+    keypadLabel: 'لوحة الأرقام',
     typeToSearchProducts: 'اكتب للبحث عن المنتجات...',
     notFound: 'غير موجود: {barcode}',
     removed: 'تم الحذف: {name}',
@@ -238,6 +243,9 @@ function applyLanguage(lang = STATE.language) {
   });
   document.querySelectorAll('[data-i18n-title]').forEach(el => {
     el.setAttribute('title', t(el.dataset.i18nTitle));
+  });
+  document.querySelectorAll('[data-i18n-aria-label]').forEach(el => {
+    el.setAttribute('aria-label', t(el.dataset.i18nAriaLabel));
   });
 
   const toggle = document.getElementById('languageToggleBtn');
@@ -418,6 +426,39 @@ function updateChange() {
   const el         = document.getElementById('changeDisplay');
   el.textContent   = formatCurrency(Math.max(0, change));
   el.style.color   = change >= 0 ? 'var(--success)' : 'var(--danger)';
+}
+
+function setKeypadTarget(id) {
+  if (!document.getElementById(id)) return;
+  STATE.keypadTarget = id;
+  document.querySelectorAll('.cash-field, .discount-wrap').forEach(el =>
+    el.classList.toggle('keypad-active', el.querySelector(`#${CSS.escape(id)}`))
+  );
+}
+
+function applyKeypadInput(key) {
+  const input = document.getElementById(STATE.keypadTarget) || document.getElementById('cashTendered');
+  if (!input) return;
+
+  let value = input.value || '';
+  if (key === 'clear') value = '';
+  else if (key === 'back') value = value.slice(0, -1);
+  else if (key === '.') {
+    if (!value.includes('.')) value = value ? `${value}.` : '0.';
+  } else {
+    value = value === '0' ? key : `${value}${key}`;
+  }
+
+  if (input.id === 'discountInput') {
+    const n = Math.min(100, Math.max(0, parseFloat(value) || 0));
+    input.value = value === '' ? '' : String(n);
+    STATE.discount = n;
+    updateTotals();
+  } else {
+    input.value = value;
+    updateChange();
+  }
+  input.focus();
 }
 
 // ─── RENDER CART ──────────────────────────
@@ -920,8 +961,16 @@ function bindEvents() {
     STATE.discount = Math.min(100, Math.max(0, parseFloat(e.target.value) || 0));
     updateTotals();
   });
+  document.getElementById('discountInput')?.addEventListener('focus', () => setKeypadTarget('discountInput'));
 
   document.getElementById('cashTendered')?.addEventListener('input', updateChange);
+  document.getElementById('cashTendered')?.addEventListener('focus', () => setKeypadTarget('cashTendered'));
+
+  document.getElementById('tabletKeypad')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-key]');
+    if (!btn) return;
+    applyKeypadInput(btn.dataset.key);
+  });
 
   document.querySelectorAll('.pay-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -978,6 +1027,7 @@ async function init() {
   await loadSuspendedInvoices();
   setupProductSearch();
   bindEvents();
+  setKeypadTarget('cashTendered');
   renderCart();
   updateTotals();
   await renderSearchResults('');
